@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: FoePing
+## Notes: Warns you when enemy players come near: a short list, a discreet alert and a stealth warning. Lightweight.
+## Notes-esES: Te avisa cuando hay jugadores enemigos cerca: una lista corta, un aviso discreto y alerta de sigilo. Ligero.
+## Notes-esMX: Te avisa cuando hay jugadores enemigos cerca: una lista corta, un aviso discreto y alerta de sigilo. Ligero.
+## Notes-ptBR: Avisa quando jogadores inimigos chegam perto: uma lista curta, um alerta discreto e aviso de furtividade. Leve.
+## Author: GG Forge
+## Version: 0.1.0
+## IconTexture: Interface\AddOns\FoePing\Media\Icon
+## X-Website: https://gg-forge.com
+## X-License: MIT
+## Category: PvP
+## SavedVariablesPerCharacter: FoePingDB
+## AllowLoadGameType: camelot
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+Locales.lua
+Brand.lua
+Logic.lua
+Detect.lua
+Alert.lua
+Core.lua
