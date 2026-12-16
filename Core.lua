@@ -12,6 +12,7 @@ local PREFIX = "|cffe6b84d" .. ADDON .. "|r: "
 
 local ROW_H, ROWS_MAX = 14, 10 -- filas visibles; el título dice cuántos hay en total
 local TOP, BOTTOM = 24, 30     -- título arriba, crédito de GG Forge abajo
+local COMPACT_H = 22           -- sin enemigos: solo la línea del título
 
 local db
 local frame          -- ventana de la lista
@@ -63,12 +64,38 @@ local function CreateRow(i)
     return row
 end
 
+-- Sin enemigos la ventana se queda en una línea casi transparente, sin la
+-- marca (que nunca se ve sola); al pasar el ratón se ve un poco más.
+local function ApplyLook(f)
+    if f.compact then
+        local hover = f.hover
+        f:SetBackdropColor(0, 0, 0, hover and 0.55 or 0.15)
+        f:SetBackdropBorderColor(0.6, 0.6, 0.6, hover and 0.6 or 0.1)
+        f.title:SetAlpha(hover and 1 or 0.55)
+        f.close:SetAlpha(hover and 1 or 0.35)
+    else
+        f:SetBackdropColor(0, 0, 0, 0.8)
+        f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
+        f.title:SetAlpha(1)
+        f.close:SetAlpha(1)
+    end
+end
+
+local function SetCompact(f, compact)
+    if f.compact == compact then return end
+    f.compact = compact
+    f.credit:SetShown(not compact)
+    f.logo:SetShown(not compact)
+    if not compact and GameTooltip:IsOwned(f) then GameTooltip:Hide() end -- decía "no hay nadie"
+    ApplyLook(f)
+end
+
 local function Refresh()
     if not frame or not frame:IsShown() then return end
     local now = GetTime()
     local list = Logic.Sorted(near)
     local n = math.min(#list, ROWS_MAX)
-    frame.title:SetText(#list > 0 and (ADDON .. " (" .. #list .. ")") or ADDON)
+    frame.title:SetText(ADDON .. " (" .. #list .. ")")
     for i = 1, n do
         local row = frame.rows[i] or CreateRow(i)
         local e = list[i]
@@ -81,8 +108,8 @@ local function Refresh()
         frame.rows[i].entry = nil
         frame.rows[i]:Hide()
     end
-    frame.empty:SetShown(n == 0)
-    frame:SetHeight(TOP + math.max(n, 1) * ROW_H + BOTTOM)
+    SetCompact(frame, n == 0)
+    frame:SetHeight(n == 0 and COMPACT_H or (TOP + n * ROW_H + BOTTOM))
 end
 ns.Refresh = Refresh
 
@@ -96,15 +123,24 @@ local function CreateMainFrame()
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
+    -- Anclada por la esquina de arriba a la izquierda: al llegar o irse
+    -- enemigos crece o encoge hacia abajo y el título no se mueve.
+    local function AnchorTopLeft()
+        local left, top = f:GetLeft(), f:GetTop()
+        if not left or not top then return end
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+        db.pos = { "TOPLEFT", "BOTTOMLEFT", left, top }
+    end
     f:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
-        local point, _, relPoint, x, y = self:GetPoint()
-        db.pos = { point, relPoint, x, y }
+        AnchorTopLeft()
     end)
     if db.pos then
         f:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4])
+        if db.pos[1] ~= "TOPLEFT" then AnchorTopLeft() end -- posición guardada por la 0.1.0
     else
-        f:SetPoint("LEFT", UIParent, "LEFT", 20, 120)
+        f:SetPoint("TOPLEFT", UIParent, "LEFT", 20, 150)
     end
     f:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -112,9 +148,6 @@ local function CreateMainFrame()
         edgeSize = 12,
         insets = { left = 3, right = 3, top = 3, bottom = 3 },
     })
-    f:SetBackdropColor(0, 0, 0, 0.8)
-    f:SetBackdropBorderColor(0.6, 0.6, 0.6, 0.9)
-
     local icon = f:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(Brand.MEDIA .. "Icon")
     icon:SetSize(14, 14)
@@ -122,20 +155,45 @@ local function CreateMainFrame()
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.title:SetPoint("LEFT", icon, "RIGHT", 4, 0)
     f.title:SetText(ADDON)
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", 1, 1)
+    f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    f.close:SetSize(20, 20)
+    f.close:SetPoint("TOPRIGHT", 1, 1)
 
     f.rows = {}
-    f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    f.empty:SetPoint("TOPLEFT", 8, -TOP)
-    f.empty:SetText(L.EMPTY)
+    f.logo = Brand.AddLogo(f)
+    f.credit = Brand.AddCredit(f)
+    f.compact = false
+    ApplyLook(f)
 
-    Brand.AddLogo(f)
-    Brand.AddCredit(f)
+    -- Al pasar el ratón por la ventana vacía: algo más visible y un tooltip
+    -- que dice que no hay nadie (con la marca, dentro del tooltip).
+    local function Enter()
+        if f.hover then return end
+        f.hover = true
+        if not f.compact then return end
+        ApplyLook(f)
+        GameTooltip:SetOwner(f, "ANCHOR_BOTTOMRIGHT")
+        GameTooltip:AddLine(L.EMPTY, 1, 1, 1)
+        Brand.TooltipLine(GameTooltip)
+        GameTooltip:Show()
+    end
+    local function Leave()
+        if f:IsMouseOver() then return end -- pasó al botón de cerrar, sigue dentro
+        f.hover = false
+        if f.compact then
+            ApplyLook(f)
+            GameTooltip:Hide()
+        end
+    end
+    f:SetScript("OnEnter", Enter)
+    f:SetScript("OnLeave", Leave)
+    f.close:HookScript("OnEnter", Enter)
+    f.close:HookScript("OnLeave", Leave)
 
     f:SetScript("OnShow", Refresh)
     f:SetScript("OnHide", function()
+        f.hover = false
+        if GameTooltip:IsOwned(f) then GameTooltip:Hide() end
         if not hidingByUs and near.count > 0 then keptClosed = true end
         autoOpened = false
     end)

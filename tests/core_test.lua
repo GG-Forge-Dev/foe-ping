@@ -8,7 +8,7 @@ T["el comando abre y cierra la ventana"] = function(ns, WOW)
     WOW.slash("/foeping")
     frame = _G[ADDON_NAME .. "Frame"]
     assert(frame and frame:IsShown(), "la ventana debería estar abierta")
-    assert(frame.empty:IsShown() and frame.empty:GetText() == ns.L.EMPTY, "sin enemigos dice que no hay nadie")
+    assert(frame.compact and frame.title:GetText() == ADDON_NAME .. " (0)", "sin enemigos, una línea con 0")
     WOW.slash("/foeping")
     assert(not frame:IsShown(), "la ventana debería estar cerrada")
 end
@@ -63,6 +63,42 @@ T["/foe mem dice la memoria de FoePing y de Spy si está"] = function(ns, WOW)
     assert(#WOW.printed == count + 2, "dos líneas")
     assert(WOW.lastPrint():find("Spy", 1, true) and WOW.lastPrint():find("9000", 1, true), WOW.lastPrint())
     WOW.memory = {}
+end
+
+T["sin enemigos: una línea casi transparente, sin la marca a la vista"] = function(ns, WOW)
+    if not (_G[ADDON_NAME .. "Frame"] and _G[ADDON_NAME .. "Frame"]:IsShown()) then WOW.slash("/foeping") end
+    local frame = _G[ADDON_NAME .. "Frame"]
+    local bg, border
+    frame.SetBackdropColor = function(_, _, _, _, a) bg = a end
+    frame.SetBackdropBorderColor = function(_, _, _, _, a) border = a end
+    frame.compact = nil
+    ns.Refresh()
+    assert(frame.compact and frame:GetHeight() <= 22, "una sola línea: " .. frame:GetHeight())
+    assert(bg <= 0.2 and border <= 0.2, "fondo y borde casi transparentes")
+    assert(not frame.credit:IsShown() and not frame.logo:IsShown(), "sin crédito ni logo")
+    assert(frame.points[#frame.points][1] == "TOPLEFT", "anclada arriba a la izquierda: crece hacia abajo")
+
+    -- Al pasar el ratón: más visible y un tooltip que dice que no hay nadie, con la marca.
+    local lines = {}
+    GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+    frame:Fire("OnEnter")
+    GameTooltip.AddLine = nil
+    assert(bg > 0.4, "más visible con el ratón encima")
+    assert(lines[1] == ns.L.EMPTY and lines[2] and lines[2]:find("GG Forge", 1, true), "tooltip con la marca")
+    frame:Fire("OnLeave")
+    assert(bg <= 0.2, "vuelve a casi transparente")
+
+    -- Llega un enemigo: aspecto normal, opaco y con el crédito.
+    WOW.units.nameplate9 = { name = "Rinku", surname = "Sombra", enemy = true, class = "ROGUE", level = 30 }
+    WOW.fire("NAME_PLATE_UNIT_ADDED", "nameplate9")
+    assert(not frame.compact and frame:GetHeight() > 22 and bg >= 0.8, "normal con enemigos")
+    assert(frame.credit:IsShown() and frame.logo:IsShown(), "la marca vuelve con la lista")
+    WOW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate9")
+    WOW.units.nameplate9 = nil
+    WOW.advance(120)
+    assert(frame.compact and bg <= 0.2, "vacía otra vez: compacta")
+    frame.SetBackdropColor, frame.SetBackdropBorderColor = nil, nil
+    frame:Hide()
 end
 
 return T
