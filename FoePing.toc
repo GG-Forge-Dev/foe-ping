@@ -5,7 +5,7 @@
 ## Notes-esMX: Te avisa cuando hay jugadores enemigos cerca: una lista corta, un aviso discreto y alerta de sigilo. Ligero.
 ## Notes-ptBR: Avisa quando jogadores inimigos chegam perto: uma lista curta, um alerta discreto e aviso de furtividade. Leve.
 ## Author: GG Forge
-## Version: 0.1.1
+## Version: 0.1.2
 ## IconTexture: Interface\AddOns\FoePing\Media\Icon
 ## X-Website: https://gg-forge.com
 ## X-License: MIT

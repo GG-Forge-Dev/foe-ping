@@ -6,6 +6,7 @@ local function Frame() return _G[ADDON_NAME .. "Frame"] end
 
 -- Cada test empieza sin enemigos, sin avisos recientes y con la ventana cerrada.
 local function Reset(ns, WOW)
+    WOW.combat = false
     WOW.instance, WOW.taxi, WOW.feign, WOW.recap = "none", nil, nil, nil
     WOW.fire("PLAYER_ENTERING_WORLD", false, false)
     for unit in pairs(WOW.units) do WOW.fire("NAME_PLATE_UNIT_REMOVED", unit) end
@@ -268,6 +269,95 @@ T["una placa leída por primera vez en un hechizo también caduca al irse"] = fu
     assert(ns.near.list["Rinku-Sombra"].onPlate)
     WOW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
     assert(not ns.near.list["Rinku-Sombra"].onPlate, "al irse la placa empieza a caducar")
+end
+
+-- La capa de botones seguros: el marco sin nombre de UIParent que tiene botones.
+local function Clicks()
+    for _, child in ipairs(UIParent.children) do
+        if child.buttons then return child end
+    end
+end
+
+T["clic en un nombre selecciona a ese jugador (botón seguro con /targetexact)"] = function(ns, WOW)
+    Reset(ns, WOW)
+    WOW.units.nameplate1 = Enemy()
+    WOW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    local clicks = Clicks()
+    assert(clicks and clicks:IsShown(), "capa de clics visible con la ventana")
+    local b = clicks.buttons[1]
+    assert(b and b.secure and b:IsShown(), "botón seguro sobre la fila")
+    assert(b:GetAttribute("type") == "macro")
+    assert(b:GetAttribute("macrotext") == "/targetexact Rinku-Sombra\n/targetexact [noexists][noharm] Rinku",
+        tostring(b:GetAttribute("macrotext")))
+    -- La ventana no contiene botones seguros: se puede cambiar en combate.
+    local frame = Frame()
+    assert(not WOW.find(frame, function(o) return o.secure end), "la ventana no debe quedar protegida")
+    -- Cerrar fuera de combate esconde también los botones.
+    frame.close:Click()
+    assert(not frame:IsShown() and not clicks:IsShown() and not b:IsShown())
+    assert(ns.MacroFor("Solo") == "/targetexact Solo", "sin apellido, una línea")
+end
+
+T["en combate: los botones no cambian, las filas no se reordenan y no hay acciones bloqueadas"] = function(ns, WOW)
+    Reset(ns, WOW)
+    WOW.blocked = {}
+    WOW.units.nameplate1 = Enemy()
+    WOW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    local frame, clicks = Frame(), Clicks()
+    WOW.combat = true
+    WOW.advance(2)
+    WOW.units.nameplate2 = Enemy({ name = "Nuevo", surname = "Malo", guid = "Player-1-BBB" })
+    WOW.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+    assert(frame.rows[1].key == "Rinku-Sombra" and frame.rows[2].key == "Nuevo-Malo", "el preparado sigue arriba")
+    assert(clicks.buttons[1].key == "Rinku-Sombra", "su botón no cambia")
+    assert(not (clicks.buttons[2] and clicks.buttons[2]:IsShown()), "el nuevo, sin clic hasta salir de combate")
+    -- Se va el primero en pleno combate: su fila se queda (en gris) sobre su botón.
+    WOW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    WOW.advance(70)
+    assert(not ns.near.list["Rinku-Sombra"] and frame.rows[1].key == "Rinku-Sombra", "fila en su sitio")
+    assert(frame.rows[1].name:GetText():find("Rinku", 1, true))
+    -- La X en combate no esconde (dejaría botones invisibles activos): se cierra al salir.
+    frame.close:Click()
+    assert(frame:IsShown() and WOW.lastPrint():find(ns.L.CLOSE_AFTER_COMBAT, 1, true))
+    assert(#WOW.blocked == 0, "acciones bloqueadas: " .. table.concat(WOW.blocked, ", "))
+    WOW.combat = false
+    WOW.fire("PLAYER_REGEN_ENABLED")
+    assert(not frame:IsShown() and not clicks:IsShown(), "cerrada al salir de combate")
+end
+
+T["abierta en combate: filas sin clic hasta salir, sin errores"] = function(ns, WOW)
+    Reset(ns, WOW)
+    WOW.blocked = {}
+    WOW.combat = true
+    WOW.units.nameplate1 = Enemy()
+    WOW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    local frame, clicks = Frame(), Clicks()
+    assert(frame:IsShown() and frame.rows[1]:IsShown(), "la lista se abre en combate")
+    assert(not clicks:IsShown(), "los botones esperan")
+    -- Se queda vacía en combate: sin botones a la vista, se puede cerrar sola ya.
+    WOW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    WOW.advance(70)
+    assert(not frame:IsShown(), "sin botones preparados se cierra sola también en combate")
+    WOW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assert(#WOW.blocked == 0, "acciones bloqueadas: " .. table.concat(WOW.blocked, ", "))
+    WOW.combat = false
+    WOW.fire("PLAYER_REGEN_ENABLED")
+    assert(clicks:IsShown() and clicks.buttons[1]:IsShown() and clicks.buttons[1].key == "Rinku-Sombra",
+        "al salir de combate la fila ya selecciona")
+end
+
+T["la lista abierta sola por un enemigo se cierra al salir de combate si se vació en él"] = function(ns, WOW)
+    Reset(ns, WOW)
+    WOW.units.nameplate1 = Enemy()
+    WOW.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    local frame = Frame()
+    WOW.combat = true
+    WOW.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    WOW.advance(70)
+    assert(ns.near.count == 0 and frame:IsShown(), "en combate espera")
+    WOW.combat = false
+    WOW.fire("PLAYER_REGEN_ENABLED")
+    assert(not frame:IsShown(), "al salir se cierra sola")
 end
 
 return T

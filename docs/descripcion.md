@@ -17,7 +17,7 @@ Know when enemy players are around in the open world: a short list of nearby ene
 ## How it works
 
 1. Turn on enemy nameplates and "Always show nameplates" (FoePing reminds you once if they are off). Forever closes the combat log to addons, so FoePing watches nameplates, your target, your focus and the mouse.
-2. When an enemy player shows up, a line at the top tells you who (class colour, level) with a short sound, and the list opens. It closes by itself when they leave.
+2. When an enemy player shows up, a line at the top tells you who (class colour, level) with a short sound, and the list opens. Click a name to target that player. The list closes by itself when they leave.
 3. If a nearby enemy goes into Stealth, Vanish, Prowl or Shadowmeld, you get a red warning.
 4. Your killing blows count as wins and the death recap counts losses; hover a player to see them.
 

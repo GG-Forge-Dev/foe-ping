@@ -13,12 +13,10 @@ T["el comando abre y cierra la ventana"] = function(ns, WOW)
     assert(not frame:IsShown(), "la ventana debería estar cerrada")
 end
 
-T["la ventana se cierra con Escape"] = function()
-    local found = false
+T["Escape no cierra la lista"] = function()
     for _, name in ipairs(UISpecialFrames) do
-        if name == ADDON_NAME .. "Frame" then found = true end
+        assert(name ~= ADDON_NAME .. "Frame", "no debe estar en UISpecialFrames")
     end
-    assert(found, "falta en UISpecialFrames")
 end
 
 T["la marca enseña la web de GG Forge para copiar"] = function(ns, WOW)

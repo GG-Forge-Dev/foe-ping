@@ -6,7 +6,7 @@ Addon for WoW Forever (client 1.60, Interface 16001), made by [GG Forge](https:/
 
 It warns you when enemy players come near:
 
-- **A short list** of nearby enemies (name in class colour, level and how long ago they were seen). It opens by itself with the first enemy and closes by itself when none are left. If you close it, it stays closed until they are all gone. Opened by hand with nobody around, it shrinks to one faint line that brightens on mouseover. Hover a row for class, guild and your wins and losses against them.
+- **A short list** of nearby enemies (name in class colour, level and how long ago they were seen). It opens by itself with the first enemy and closes by itself when none are left. If you close it, it stays closed until they are all gone. Opened by hand with nobody around, it shrinks to one faint line that brightens on mouseover. **Click a name to target that player.** Hover a row for class, guild and your wins and losses against them. Escape does not close it: use its X or `/foe` (in combat, it closes when combat ends).
 - **A discreet alert**: one line at the top that fades out in 4 s and a short game sound (at most one every 3 s). No second alert for the same player within 5 minutes, and none while you fly.
 - **Stealth warning**: when a nearby enemy uses Stealth, Vanish, Prowl or Shadowmeld, a red alert and a warning sound, even if their nameplate is already gone.
 - **Wins and losses** per player: your killing blow (or your pet's) is a win; losses come from the death recap. Shown on the player's tooltip, only when there are any.

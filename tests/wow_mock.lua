@@ -16,7 +16,7 @@ end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function GetLocale() return WOW.locale end
 function GetServerTime() return WOW.now end
-function InCombatLockdown() return false end
+function InCombatLockdown() return WOW.combat == true end
 BackdropTemplateMixin = {}
 UISpecialFrames = {}
 SlashCmdList = {}
@@ -159,8 +159,9 @@ UIParent = New("Frame")
 Minimap = New("Frame", UIParent)
 GameTooltip = New("GameTooltip", UIParent)
 
-function CreateFrame(kind, name, parent)
+function CreateFrame(kind, name, parent, template)
     local f = New(kind, parent)
+    f.secure = type(template) == "string" and template:find("Secure") ~= nil
     if name then _G[name] = f end
     return f
 end
@@ -279,3 +280,37 @@ function GetCVar(name) return WOW.cvars[name] end
 WOW.tooltipHooks = {}
 Enum = { TooltipDataType = { Unit = 2 } }
 TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn) WOW.tooltipHooks[kind] = fn end }
+
+------------------------------------------------------------------------
+-- Marcos protegidos: un botón seguro, o un marco que contiene alguno, no se
+-- puede mostrar, esconder, mover, cambiar de tamaño ni de atributos en combate.
+-- El mock da error como el juego da "acción bloqueada".
+------------------------------------------------------------------------
+
+local function Protected(o)
+    if o.secure then return true end
+    for _, child in ipairs(o.children or {}) do
+        if Protected(child) then return true end
+    end
+    return false
+end
+WOW.blocked = {}
+local function Guard(name)
+    local original = Object[name]
+    Object[name] = function(self, ...)
+        if WOW.combat and Protected(self) then
+            table.insert(WOW.blocked, name)
+            error("acción bloqueada en combate: " .. name, 2)
+        end
+        if original then return original(self, ...) end
+    end
+end
+function Object:SetAttribute(k, v)
+    self.attributes = self.attributes or {}
+    self.attributes[k] = v
+end
+function Object:GetAttribute(k) return self.attributes and self.attributes[k] end
+for _, name in ipairs({ "Show", "Hide", "SetPoint", "ClearAllPoints", "SetSize", "SetAttribute", "StartMoving",
+    "SetFrameLevel" }) do
+    Guard(name)
+end
