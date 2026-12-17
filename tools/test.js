@@ -23,6 +23,12 @@ const saved = (tocText.match(/^## SavedVariables(?:PerCharacter)?:\s*(.+)$/gm) |
   .flatMap((l) => l.split(":")[1].split(","))
   .map((s) => s.trim())
   .filter(Boolean);
+// Funciones globales que llaman los atajos de Bindings.xml: son las únicas
+// globales de código que se permiten (el juego las necesita así).
+const bindingsFile = path.join(root, "Bindings.xml");
+const bindingFuncs = fs.existsSync(bindingsFile)
+  ? [...new Set([...fs.readFileSync(bindingsFile, "utf8").matchAll(/>\s*([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]))]
+  : [];
 const testDir = path.join(root, "tests");
 const tests = fs.readdirSync(testDir).filter((f) => f.endsWith("_test.lua")).sort();
 
@@ -59,6 +65,13 @@ for (const locale of ["enUS", "esES", "ptBR"]) {
   setGlobal(L, "SAVED", () => {
     lua.lua_createtable(L, saved.length, 0);
     saved.forEach((s, i) => {
+      pushString(L, s);
+      lua.lua_rawseti(L, -2, i + 1);
+    });
+  });
+  setGlobal(L, "BINDING_FUNCS", () => {
+    lua.lua_createtable(L, bindingFuncs.length, 0);
+    bindingFuncs.forEach((s, i) => {
       pushString(L, s);
       lua.lua_rawseti(L, -2, i + 1);
     });

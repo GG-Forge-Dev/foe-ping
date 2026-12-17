@@ -1,6 +1,6 @@
 -- Carga el addon sobre wow_mock.lua y pasa los tests. Lo lanza tools/test.js
 -- una vez por idioma (inglés, español, portugués), cada vez desde cero.
--- Recibe: ADDON_NAME, WOW_LOCALE, MOCK, SOURCES, TESTS y SAVED (de tools/test.js).
+-- Recibe: ADDON_NAME, WOW_LOCALE, MOCK, SOURCES, TESTS, SAVED y BINDING_FUNCS (de tools/test.js).
 local passed, failed = 0, 0
 local function Report(ok, name, err)
     if ok then
@@ -43,6 +43,10 @@ Report(ok, "eventos de inicio", err)
 -- Comprobaciones comunes a todos los addons del catálogo.
 local allowed = {}
 for _, name in ipairs(SAVED) do allowed[name] = true end
+for _, name in ipairs(BINDING_FUNCS or {}) do
+    allowed[name] = true
+    Report(type(_G[name]) == "function", "atajos", "Bindings.xml llama a " .. name .. ", que no existe")
+end
 for k in pairs(_G) do
     if not before[k] and not allowed[k] and not k:match("^SLASH_") and not k:match("^BINDING_")
         and not (type(_G[k]) == "table" and _G[k].kind) then -- marcos con nombre
@@ -95,7 +99,7 @@ for _, file in ipairs(TESTS) do
     for name in pairs(suite) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do
-        local okTest, errTest = pcall(suite[name], ns, WOW)
+        local okTest, errTest = xpcall(suite[name], debug.traceback, ns, WOW) -- con traza: dónde falló
         Report(okTest, file.path .. ": " .. name, errTest)
     end
 end
