@@ -7,6 +7,8 @@
 ## Author: GG Forge
 ## Version: 0.1.2
 ## IconTexture: Interface\AddOns\FoePing\Media\Icon
+## X-Curse-Project-ID: 1882597
+## X-Wago-ID: ANz7pM64
 ## X-Website: https://gg-forge.com
 ## X-License: MIT
 ## Category: PvP
